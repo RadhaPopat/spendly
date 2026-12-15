@@ -593,3 +593,48 @@ a { color: inherit; text-decoration: none; }
 .legal h2 { font-family: var(--font-display); font-size: 1.4rem; margin: 2rem 0 0.5rem; }
 .legal p, .legal li { color: var(--ink-soft); line-height: 1.7; }
 .legal ul { padding-left: 1.25rem; margin-top: 0.5rem; }
+
+/* ------------------------------------------------------------------ */
+/* Video modal (hero "See how it works")                               */
+/* ------------------------------------------------------------------ */
+.video-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: rgba(0, 0, 0, 0.75);
+}
+.video-modal[hidden] { display: none; }
+.video-modal-dialog {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+}
+.video-modal-frame {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.video-modal-frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+.video-modal-close {
+    position: absolute;
+    top: -2.75rem;
+    right: 0;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 2.25rem;
+    line-height: 1;
+    cursor: pointer;
+}
