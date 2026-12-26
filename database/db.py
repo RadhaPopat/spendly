@@ -71,6 +71,51 @@ def get_user_by_email(email):
         ).fetchone()
 
 
+def get_user_by_id(user_id):
+    """Return the user's public details, or None."""
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "SELECT id, name, email, "
+            "date(created_at, 'localtime') AS member_since "
+            "FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+
+
+def get_expense_summary(user_id, month_start, next_month_start):
+    """Return the user's all-time total, expense count and month total."""
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS total, "
+            "COUNT(*) AS count, "
+            "COALESCE(SUM(CASE WHEN date >= ? AND date < ? "
+            "THEN amount END), 0) AS month_total "
+            "FROM expenses WHERE user_id = ?",
+            (month_start, next_month_start, user_id),
+        ).fetchone()
+
+
+def get_category_totals(user_id):
+    """Return the user's all-time total per category, largest first."""
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "SELECT category, SUM(amount) AS total FROM expenses "
+            "WHERE user_id = ? GROUP BY category "
+            "ORDER BY total DESC, category",
+            (user_id,),
+        ).fetchall()
+
+
+def get_recent_expenses(user_id, limit=5):
+    """Return the user's newest expenses."""
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses "
+            "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+
+
 def seed_db():
     """Insert a demo user and sample expenses, only if there are no users."""
     with closing(get_db()) as conn, conn:
