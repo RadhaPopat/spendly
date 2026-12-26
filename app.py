@@ -1,14 +1,20 @@
 import os
 import re
 import secrets
+from datetime import date, timedelta
+from functools import wraps
 
 from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from database.db import (
     create_user,
+    get_category_totals,
     get_db,
+    get_expense_summary,
+    get_recent_expenses,
     get_user_by_email,
+    get_user_by_id,
     init_db,
     seed_db,
 )
@@ -20,6 +26,18 @@ app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 with app.app_context():
     init_db()
     seed_db()
+
+
+def login_required(view):
+    """Redirect visitors who are not signed in to the login page."""
+
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if not session.get("user_id"):
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+
+    return wrapped_view
 
 
 # ------------------------------------------------------------------ #
@@ -84,7 +102,7 @@ def login():
             session.clear()
             session["user_id"] = user["id"]
             session["user_name"] = user["name"]
-            return redirect(url_for("landing"))
+            return redirect(url_for("profile"))
         error = "Invalid email or password."
 
     return render_template("login.html", error=error, email=email)
@@ -94,6 +112,43 @@ def login():
 def logout():
     session.clear()
     return redirect(url_for("landing"))
+
+
+def _month_bounds(today):
+    """Return the first day of this month and of the next, as ISO strings."""
+    start = today.replace(day=1)
+    # 32 days after the 1st always falls in the following month.
+    next_start = (start + timedelta(days=32)).replace(day=1)
+    return start.isoformat(), next_start.isoformat()
+
+
+@app.route("/profile")
+@login_required
+def profile():
+    user_id = session["user_id"]
+    user = get_user_by_id(user_id)
+    if user is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    summary = get_expense_summary(user_id, *_month_bounds(date.today()))
+    # With no expenses there are no rows, so nothing divides by zero.
+    categories = [
+        {
+            "name": row["category"],
+            "total": row["total"],
+            "percent": row["total"] / summary["total"] * 100,
+        }
+        for row in get_category_totals(user_id)
+    ]
+
+    return render_template(
+        "profile.html",
+        user=user,
+        summary=summary,
+        categories=categories,
+        expenses=get_recent_expenses(user_id),
+    )
 
 
 @app.route("/terms")
@@ -109,11 +164,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():
